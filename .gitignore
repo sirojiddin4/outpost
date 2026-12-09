@@ -1,0 +1,9 @@
+node_modules
+dist
+public/engine/*.js
+public/engine/*.wasm
+test-results
+playwright-report
+tests/output
+test-results
+*.tsbuildinfo

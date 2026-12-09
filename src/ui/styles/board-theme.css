@@ -1,0 +1,39 @@
+/* Outpost board theme: parchment & walnut (original colours). */
+cg-board {
+  background-color: var(--board-light);
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 8 8' shape-rendering='crispEdges'%3E%3Cpath fill='%23ecdcbf' d='M0 0h8v8H0z'/%3E%3Cpath fill='%23a9805a' d='M1 0h1v1H1zM3 0h1v1H3zM5 0h1v1H5zM7 0h1v1H7zM0 1h1v1H0zM2 1h1v1H2zM4 1h1v1H4zM6 1h1v1H6zM1 2h1v1H1zM3 2h1v1H3zM5 2h1v1H5zM7 2h1v1H7zM0 3h1v1H0zM2 3h1v1H2zM4 3h1v1H4zM6 3h1v1H6zM1 4h1v1H1zM3 4h1v1H3zM5 4h1v1H5zM7 4h1v1H7zM0 5h1v1H0zM2 5h1v1H2zM4 5h1v1H4zM6 5h1v1H6zM1 6h1v1H1zM3 6h1v1H3zM5 6h1v1H5zM7 6h1v1H7zM0 7h1v1H0zM2 7h1v1H2zM4 7h1v1H4zM6 7h1v1H6z'/%3E%3C/svg%3E");
+  border-radius: 4px;
+}
+cg-board square.move-dest { background: radial-gradient(rgba(30, 30, 30, .32) 19%, rgba(0, 0, 0, 0) 20%); }
+cg-board square.oc.move-dest { background: radial-gradient(transparent 0%, transparent 79%, rgba(30, 30, 30, .3) 80%); }
+cg-board square.move-dest:hover { background: rgba(30, 30, 30, .18); }
+cg-board square.last-move { background-color: rgba(255, 214, 92, .42); }
+cg-board square.selected { background-color: rgba(120, 200, 255, .45); }
+cg-board square.check { background: radial-gradient(ellipse at center, rgba(230, 40, 40, 1) 0%, rgba(214, 58, 58, .9) 25%, rgba(169, 0, 0, 0) 89%); }
+
+/* Classification tints on the last move's squares */
+cg-board square.hl-brilliant { background-color: rgba(33, 181, 168, .5); }
+cg-board square.hl-great { background-color: rgba(79, 143, 216, .5); }
+cg-board square.hl-best, cg-board square.hl-excellent { background-color: rgba(124, 179, 66, .5); }
+cg-board square.hl-good { background-color: rgba(143, 169, 138, .5); }
+cg-board square.hl-book { background-color: rgba(176, 141, 106, .5); }
+cg-board square.hl-forced { background-color: rgba(154, 149, 144, .5); }
+cg-board square.hl-inaccuracy { background-color: rgba(242, 193, 78, .55); }
+cg-board square.hl-mistake { background-color: rgba(240, 138, 50, .55); }
+cg-board square.hl-miss { background-color: rgba(229, 104, 79, .55); }
+cg-board square.hl-blunder { background-color: rgba(214, 58, 58, .55); }
+cg-board square.hl-plain { background-color: rgba(255, 214, 92, .42); }
+
+/* Coordinates: dark text on light squares and vice versa */
+.cg-wrap coords { font-family: var(--font-ui); font-weight: 700; font-size: max(9px, calc(var(--board) * 0.017)); }
+/* Each label takes the opposite colour of the square it sits on (ranks: left column; files: bottom row). */
+.orientation-white .ranks :nth-child(even), .orientation-white .files :nth-child(even),
+.orientation-black .ranks :nth-child(odd), .orientation-black .files :nth-child(odd) { color: #a9805a; }
+.orientation-white .ranks :nth-child(odd), .orientation-white .files :nth-child(odd),
+.orientation-black .ranks :nth-child(even), .orientation-black .files :nth-child(even) { color: #ecdcbf; }
+/* Coordinates inside the board: ranks top-left of each row, files bottom-right of each column. */
+.cg-wrap coords { opacity: 1; }
+.cg-wrap coords.ranks { left: 3px; top: 1px; width: 14px; }
+.cg-wrap coords.ranks coord { transform: none; line-height: 1.2; }
+.cg-wrap coords.files { left: 0; bottom: 1px; height: auto; text-transform: none; }
+.cg-wrap coords.files coord { text-align: right; padding-right: 3px; line-height: 1.2; }
