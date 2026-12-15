@@ -196,9 +196,8 @@ export function ReviewScreen({ input, onNewGame }: { input: GameInput; onNewGame
         {strip(orientation)}
       </section>
 
-      <aside className="panel" aria-label="Game review">
+      <aside className="panel" aria-label="Game analysis">
         <header className="panel-head">
-          <div className="panel-title">Game Review</div>
           <div className="tabs" role="tablist">
             <button role="tab" type="button" aria-selected={tab === 'review'} onClick={() => setTab('review')}>Review</button>
             <button role="tab" type="button" aria-selected={tab === 'summary'} disabled={!review} onClick={() => setTab('summary')}>Summary</button>

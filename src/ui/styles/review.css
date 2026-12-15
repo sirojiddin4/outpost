@@ -53,8 +53,7 @@
   box-shadow: var(--shadow); overflow: hidden; min-height: 520px;
 }
 .panel-head { display: flex; align-items: center; gap: 12px; padding: 10px 12px; border-bottom: 1px solid var(--line); }
-.panel-title { display: flex; align-items: center; gap: 8px; font-weight: 650; font-size: 15px; white-space: nowrap; }
-.tabs { display: flex; gap: 2px; margin-left: auto; background: var(--bg); padding: 3px; border-radius: 8px; border: 1px solid var(--line); }
+.tabs { display: flex; gap: 2px; margin-right: auto; background: var(--bg); padding: 3px; border-radius: 8px; border: 1px solid var(--line); }
 .tabs button { border: 0; background: transparent; padding: 5px 12px; border-radius: 6px; cursor: pointer; font-weight: 550; font-size: 13px; color: var(--text-2); }
 .tabs button[aria-selected="true"] { background: var(--surface-3); color: var(--text-1); }
 .tabs button:disabled { opacity: .4; cursor: default; }
@@ -153,11 +152,8 @@
   .player-strip .avatar { width: 30px; height: 30px; }
   .evalbar-label { display: none; }
   .panel { width: 100%; min-width: 0; border-radius: 8px; }
-  .panel-title { display: none; }
   .tabs { margin-left: 0; }
-  .panel-head .btn { margin-left: auto; }
   .panel-head { padding: 8px 10px; }
-  .panel-title { font-size: 14px; }
   .coach { min-height: 0; padding: 10px; }
   .coach-avatar svg { width: 28px; height: 28px; }
   .coach-title { font-size: 15px; }

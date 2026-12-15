@@ -34,7 +34,7 @@ export function App() {
   return (
     <>
       <header className="topbar">
-        <div className="brand">Outpost <small>Game Review</small></div>
+        <div className="brand">Outpost</div>
       </header>
       {!input ? (
         <ImportPanel onAnalyse={setInput} banner={banner} />
