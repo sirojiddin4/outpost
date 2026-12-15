@@ -1,11 +1,9 @@
-import { ChartLine, ListOrdered } from 'lucide-react';
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import { Chess } from 'chess.js';
 import type { EngineScore } from '../../engine/types';
 import { DEPTH_SETTINGS } from '../../analysis/orchestrator';
 import type { Color } from '../../pgn/types';
 import type { GameInput } from '../ImportPanel';
-import { BrandMark } from '../BrandMark';
 import { useAnalysis } from './useAnalysis';
 import { Board, type BoardArrow } from './Board';
 import { EvalBar } from './EvalBar';
@@ -200,7 +198,7 @@ export function ReviewScreen({ input, onNewGame }: { input: GameInput; onNewGame
 
       <aside className="panel" aria-label="Game review">
         <header className="panel-head">
-          <div className="panel-title"><BrandMark size={20} className="" /> Game Review</div>
+          <div className="panel-title">Game Review</div>
           <div className="tabs" role="tablist">
             <button role="tab" type="button" aria-selected={tab === 'review'} onClick={() => setTab('review')}>Review</button>
             <button role="tab" type="button" aria-selected={tab === 'summary'} disabled={!review} onClick={() => setTab('summary')}>Summary</button>
@@ -227,9 +225,9 @@ export function ReviewScreen({ input, onNewGame }: { input: GameInput; onNewGame
                 <button type="button" className="btn sm" onClick={() => setExplore(null)}>Return to game</button>
               </div>
             )}
-            <div className="section-label"><ChartLine size={16} /> Game evaluation</div>
+            <div className="section-label">Game evaluation</div>
             <EvalGraph scores={scores} moves={graphMoves} turningPoints={review?.summary.turningPoints ?? []} ply={ply} onSeek={seek} height={mobile ? 52 : 64} />
-            <div className="section-label"><ListOrdered size={16} /> Moves <span>{ply} / {n}</span></div>
+            <div className="section-label">Moves <span>{ply} / {n}</span></div>
             <MoveList plies={game.plies} classifications={classifications} ply={ply} onSeek={seek} compact={mobile} />
           </>
         )}

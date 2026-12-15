@@ -4,7 +4,6 @@ import { formatScore } from '../../analysis/scores';
 import type { Illustration } from '../../coach/compose';
 import type { ParsedGame } from '../../pgn/types';
 import type { OpeningInfo } from '../../openings/book';
-import { Lightbulb, Play, Pause, ChevronFirst, ChevronLeft, ChevronRight, MoveUpRight, Sparkles, Cpu } from 'lucide-react';
 import { ClassIcon } from './ClassIcon';
 import { headline } from './classMeta';
 
@@ -67,7 +66,7 @@ export function CoachBubble(props: {
       <>
         <div className="coach-head">
           <ClassIcon c={c} size={24} />
-          <span className="coach-title" >{headline(move.playedMove, c)}</span>
+          <span className="coach-title">{headline(move.playedMove, c)}</span>
           <span className="eval-chip" title="Engine evaluation after the move (White’s point of view)">{formatScore(move.scoreAfter)}</span>
         </div>
         <div className="coach-text">
@@ -90,13 +89,13 @@ export function CoachBubble(props: {
       </div>
       {current && !demo && current.coach.sentences.filter(s => s.role === 'better').map((s, i) => (
         <div className="coach-option" key={i}>
-          <div className="lesson-label"><Sparkles size={16} /> Alternative</div>
+          <div className="lesson-label">Alternative</div>
           <p className="coach-s"><Rich text={s.text} /></p>
         </div>
       ))}
       {current?.learningPoint && !demo && (
         <aside className="coach-tip">
-          <div className="lesson-label"><Lightbulb size={16} /> Coach’s tip</div>
+          <div className="lesson-label">Coach’s tip</div>
           {current.learningPoint}
         </aside>
       )}
@@ -106,17 +105,17 @@ export function CoachBubble(props: {
             {ills.map((il) => (
               <button key={il.id} type="button" className={`chip${il.id === 'why' ? ' chip-primary' : ''}`} onClick={() => props.onDemo(il)}
                 title={il.id === 'why' ? `Play through: ${il.title}` : il.title}>
-                <Play size={14} />{il.id === 'why' ? `${ACTION_LABEL.why}: ${il.title}` : ACTION_LABEL[il.id] ?? il.title}
+                {il.id === 'why' ? `${ACTION_LABEL.why}: ${il.title}` : ACTION_LABEL[il.id] ?? il.title}
               </button>
             ))}
             <button type="button" className={`chip${props.showBest ? ' on' : ''}`} aria-pressed={props.showBest} onClick={props.onToggleBest} title="Toggle best-move arrow (B)">
-              <MoveUpRight size={16} /> Best move arrow
+              Best move arrow
             </button>
           </div>
         )}
         {current && !demo && (
           <details className="coach-meta" key={ply}>
-            <summary><Cpu size={15} /> Analysis details</summary>
+            <summary>Analysis details</summary>
             Depth {current.analysisDepth}{current.verified ? ' · double-checked' : ''} · {current.confidence} confidence
           </details>
         )}
@@ -146,10 +145,10 @@ function LineStepper({ demo, onStep, onPlay, onClose }: {
         ))}
       </ol>
       <div className="stepper-controls">
-        <button type="button" className="nav-btn sm" aria-label="Start of line" onClick={() => onStep(0)} disabled={step === 0}><ChevronFirst size={18} /></button>
-        <button type="button" className="nav-btn sm" aria-label="Previous step" onClick={() => onStep(step - 1)} disabled={step === 0}><ChevronLeft size={18} /></button>
-        <button type="button" className="nav-btn sm" aria-label={demo.playing ? 'Pause' : 'Play line'} onClick={() => onPlay(!demo.playing)}>{demo.playing ? <Pause size={16} /> : <Play size={16} />}</button>
-        <button type="button" className="nav-btn sm" aria-label="Next step" onClick={() => onStep(step + 1)} disabled={step === last}><ChevronRight size={18} /></button>
+        <button type="button" className="nav-btn sm" aria-label="Start of line" onClick={() => onStep(0)} disabled={step === 0}>⏮</button>
+        <button type="button" className="nav-btn sm" aria-label="Previous step" onClick={() => onStep(step - 1)} disabled={step === 0}>◀</button>
+        <button type="button" className="nav-btn sm" aria-label={demo.playing ? 'Pause' : 'Play line'} onClick={() => onPlay(!demo.playing)}>{demo.playing ? '❚❚' : '▶▶'}</button>
+        <button type="button" className="nav-btn sm" aria-label="Next step" onClick={() => onStep(step + 1)} disabled={step === last}>▶</button>
         <button type="button" className="btn sm" onClick={onClose}>Back to game</button>
       </div>
     </div>

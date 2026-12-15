@@ -1,7 +1,6 @@
 import { useState } from 'react';
 import { ImportPanel, type GameInput } from './ui/ImportPanel';
 import { ReviewScreen } from './ui/review/ReviewScreen';
-import { BrandMark } from './ui/BrandMark';
 import { clearPendingJob, loadPendingJob, type PendingJob } from './storage/pendingJob';
 import { parsePgn } from './pgn/parsePgn';
 import { identifyOpening, loadOpenings } from './openings/book';
@@ -35,7 +34,7 @@ export function App() {
   return (
     <>
       <header className="topbar">
-        <div className="brand"><BrandMark /> Outpost <small>Game Review</small></div>
+        <div className="brand">Outpost <small>Game Review</small></div>
       </header>
       {!input ? (
         <ImportPanel onAnalyse={setInput} banner={banner} />
