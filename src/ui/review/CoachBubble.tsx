@@ -4,9 +4,9 @@ import { formatScore } from '../../analysis/scores';
 import type { Illustration } from '../../coach/compose';
 import type { ParsedGame } from '../../pgn/types';
 import type { OpeningInfo } from '../../openings/book';
-import { BrandMark } from '../BrandMark';
+import { Lightbulb, Play, Pause, ChevronFirst, ChevronLeft, ChevronRight, MoveUpRight, Sparkles, Cpu } from 'lucide-react';
 import { ClassIcon } from './ClassIcon';
-import { CLASS_META, headline } from './classMeta';
+import { headline } from './classMeta';
 
 export interface DemoState { ill: Illustration; step: number; playing: boolean }
 
@@ -40,6 +40,7 @@ export function CoachBubble(props: {
   const { game, ply, move, demo } = props;
   const p = ply > 0 ? game.plies[ply - 1] : null;
 
+  const current = p && !props.exploring ? move : null;
   let body: React.ReactNode;
   if (props.exploring) {
     body = <p className="coach-text">You are exploring your own moves. Use “Return to game” to go back to the moves that were played.</p>;
@@ -66,18 +67,15 @@ export function CoachBubble(props: {
       <>
         <div className="coach-head">
           <ClassIcon c={c} size={24} />
-          <span className="coach-title" style={{ color: CLASS_META[c].color }}>{headline(move.playedMove, c)}</span>
+          <span className="coach-title" >{headline(move.playedMove, c)}</span>
           <span className="eval-chip" title="Engine evaluation after the move (White’s point of view)">{formatScore(move.scoreAfter)}</span>
         </div>
         <div className="coach-text">
-          {move.coach.sentences.map((s, i) => (
+          {move.coach.sentences.filter(s => s.role !== 'better').map((s, i) => (
             <p key={i} className={`coach-s coach-s-${s.role}`}><Rich text={s.text} /></p>
           ))}
         </div>
-        {move.learningPoint && <p className="coach-tip"><span className="coach-tip-label">Tip</span> {move.learningPoint}</p>}
-        <div className="coach-meta muted">
-          Depth {move.analysisDepth}{move.verified ? ' · double-checked' : ''} · {move.confidence} confidence
-        </div>
+
       </>
     );
   }
@@ -86,21 +84,41 @@ export function CoachBubble(props: {
 
   return (
     <section className="coach" aria-live="polite">
-      <div className="coach-avatar"><BrandMark size={34} className="" /></div>
-      <div className="coach-bubble">
-        {body}
+      <div className="coach-main">
+        <img className="coach-avatar" src={import.meta.env.BASE_URL + 'coach.png'} alt="Chess coach" />
+        <div className="coach-body">{body}</div>
+      </div>
+      {current && !demo && current.coach.sentences.filter(s => s.role === 'better').map((s, i) => (
+        <div className="coach-option" key={i}>
+          <div className="lesson-label"><Sparkles size={16} /> Alternative</div>
+          <p className="coach-s"><Rich text={s.text} /></p>
+        </div>
+      ))}
+      {current?.learningPoint && !demo && (
+        <aside className="coach-tip">
+          <div className="lesson-label"><Lightbulb size={16} /> Coach’s tip</div>
+          {current.learningPoint}
+        </aside>
+      )}
+      <div className="coach-tools">
         {move && !props.exploring && !demo && (
           <div className="coach-actions">
             {ills.map((il) => (
               <button key={il.id} type="button" className={`chip${il.id === 'why' ? ' chip-primary' : ''}`} onClick={() => props.onDemo(il)}
                 title={il.id === 'why' ? `Play through: ${il.title}` : il.title}>
-                {il.id === 'why' ? `${ACTION_LABEL.why}: ${il.title}` : ACTION_LABEL[il.id] ?? il.title}
+                <Play size={14} />{il.id === 'why' ? `${ACTION_LABEL.why}: ${il.title}` : ACTION_LABEL[il.id] ?? il.title}
               </button>
             ))}
             <button type="button" className={`chip${props.showBest ? ' on' : ''}`} aria-pressed={props.showBest} onClick={props.onToggleBest} title="Toggle best-move arrow (B)">
-              Best move arrow
+              <MoveUpRight size={16} /> Best move arrow
             </button>
           </div>
+        )}
+        {current && !demo && (
+          <details className="coach-meta" key={ply}>
+            <summary><Cpu size={15} /> Analysis details</summary>
+            Depth {current.analysisDepth}{current.verified ? ' · double-checked' : ''} · {current.confidence} confidence
+          </details>
         )}
         {demo && <LineStepper demo={demo} onStep={props.onDemoStep} onPlay={props.onDemoPlay} onClose={() => props.onDemo(null)} />}
       </div>
@@ -128,10 +146,10 @@ function LineStepper({ demo, onStep, onPlay, onClose }: {
         ))}
       </ol>
       <div className="stepper-controls">
-        <button type="button" className="nav-btn sm" aria-label="Start of line" onClick={() => onStep(0)} disabled={step === 0}>⏮</button>
-        <button type="button" className="nav-btn sm" aria-label="Previous step" onClick={() => onStep(step - 1)} disabled={step === 0}>◀</button>
-        <button type="button" className="nav-btn sm" aria-label={demo.playing ? 'Pause' : 'Play line'} onClick={() => onPlay(!demo.playing)}>{demo.playing ? '❚❚' : '▶▶'}</button>
-        <button type="button" className="nav-btn sm" aria-label="Next step" onClick={() => onStep(step + 1)} disabled={step === last}>▶</button>
+        <button type="button" className="nav-btn sm" aria-label="Start of line" onClick={() => onStep(0)} disabled={step === 0}><ChevronFirst size={18} /></button>
+        <button type="button" className="nav-btn sm" aria-label="Previous step" onClick={() => onStep(step - 1)} disabled={step === 0}><ChevronLeft size={18} /></button>
+        <button type="button" className="nav-btn sm" aria-label={demo.playing ? 'Pause' : 'Play line'} onClick={() => onPlay(!demo.playing)}>{demo.playing ? <Pause size={16} /> : <Play size={16} />}</button>
+        <button type="button" className="nav-btn sm" aria-label="Next step" onClick={() => onStep(step + 1)} disabled={step === last}><ChevronRight size={18} /></button>
         <button type="button" className="btn sm" onClick={onClose}>Back to game</button>
       </div>
     </div>

@@ -1,3 +1,4 @@
+import { ChartLine, ListOrdered } from 'lucide-react';
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import { Chess } from 'chess.js';
 import type { EngineScore } from '../../engine/types';
@@ -226,7 +227,9 @@ export function ReviewScreen({ input, onNewGame }: { input: GameInput; onNewGame
                 <button type="button" className="btn sm" onClick={() => setExplore(null)}>Return to game</button>
               </div>
             )}
-            <EvalGraph scores={scores} moves={graphMoves} turningPoints={review?.summary.turningPoints ?? []} ply={ply} onSeek={seek} height={mobile ? 64 : 96} />
+            <div className="section-label"><ChartLine size={16} /> Game evaluation</div>
+            <EvalGraph scores={scores} moves={graphMoves} turningPoints={review?.summary.turningPoints ?? []} ply={ply} onSeek={seek} height={mobile ? 52 : 64} />
+            <div className="section-label"><ListOrdered size={16} /> Moves <span>{ply} / {n}</span></div>
             <MoveList plies={game.plies} classifications={classifications} ply={ply} onSeek={seek} compact={mobile} />
           </>
         )}
