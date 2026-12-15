@@ -6,10 +6,9 @@
 import { Chess } from 'chess.js';
 import type { EngineScore } from '../engine/types';
 import type { Color } from '../pgn/types';
-import { formatScore } from '../analysis/scores';
 import type { CoachFact, FactPiece } from './facts';
 import { PIECE_NAME } from './geometry';
-import { GENERIC_PRINCIPLE, PRINCIPLES } from './principles';
+import { PRINCIPLES } from './principles';
 
 export interface CoachSentence {
   text: string;
@@ -87,7 +86,7 @@ function joinLine(labels: string[]): string {
 /** Net material in words; exact for the common amounts, otherwise "material (+n)". */
 function material(v: number): string {
   const exact: Record<number, string> = { 1: 'a pawn', 2: 'two pawns', 3: 'a piece', 5: 'a rook’s worth of material', 9: 'a queen’s worth of material' };
-  return exact[v] ?? `material (+${v})`;
+  return exact[v] ?? `about ${v} pawns’ worth of material`;
 }
 
 const pname = (p: FactPiece | undefined) => (p ? PIECE_NAME[p.type] : 'piece');
@@ -150,10 +149,10 @@ export function compose(input: ComposeInput): CoachOutput {
       case 'hanging': return f.detail === 'undefended'
         ? `${key} wins ${at(p[1])}, which was undefended.`
         : `${key} wins ${material(f.value ?? 2)}: ${at(p[1])} had too few defenders${rest ? ` (${rest})` : ''}.`;
-      case 'promotion': return `${key} promotes the pawn.`;
+      case 'promotion': return `${key} promotes the pawn to a ${f.detail}.`;
       case 'materialSwing': return `The sequence ${joinLine(L.labels.slice(f.atPly))} nets ${Who(f.side) === 'You' ? 'you' : who(f.side) === 'your opponent' ? 'your opponent' : Who(f.side)} ${material(f.value ?? 2)}.`;
-      case 'sacSound': return `${key} gives up ${at(p[0])} on purpose; the engine line ${joinLine(L.labels)} shows it is sound.`;
-      case 'sacUnsound': return `${key} gives up material, but the engine finds no compensation: ${joinLine(L.labels)}.`;
+      case 'sacSound': return `${key} offers ${at(p[0])}. ${rest ? `One possible continuation is ${rest}.` : ''}`;
+      case 'sacUnsound': return `${key} gives up too much material. ${L.labels[1] ? `Watch for ${L.labels[1]}.` : ''}`;
       case 'kingSafety': return f.detail === 'driven'
         ? `${key} drives the king to ${f.squares[1]} (${L.labels[f.atPly + 1]}), and it can no longer castle.`
         : f.detail === 'castling'
@@ -164,8 +163,8 @@ export function compose(input: ComposeInput): CoachOutput {
         ? `${key} leaves doubled pawns on the ${f.squares.join('- and ')}-file.`
         : `${key} leaves an isolated pawn on the ${f.squares.join('- and ')}-file.`;
       case 'rookActivity': return f.detail === 'seventh'
-        ? `${key} puts the rook on the seventh rank.`
-        : `${key} puts the rook on the ${f.detail} ${f.squares[0]![0]}-file.`;
+        ? `${key} puts the rook on the seventh rank. Look for pawns it can attack from the side.`
+        : `${key} puts the rook on the ${f.detail} ${f.squares[0]![0]}-file. Look for a way into the opposing position along that file.`;
       default: return null;
     }
   };
@@ -188,14 +187,15 @@ export function compose(input: ComposeInput): CoachOutput {
 
   const c = input.classification;
   const good = ['brilliant', 'great', 'best', 'excellent', 'good'].includes(c);
-  const evB = formatScore(input.scoreBefore), evA = formatScore(input.scoreAfter);
+  const explain = (k: number) => `${lines[k]!.labels[0]} ${facts[k]!.detail ?? 'is worth considering.'}`;
+  const played = engineLine('played');
   let primary = -1;
   let improvement = '';
 
   if (c === 'book') {
-    sentences.push({ text: input.openingName ? `This is a known opening move (${input.openingName}).` : 'This is a known opening move.', role: 'context', facts: [] });
+    if (played >= 0) sentences.push({ text: explain(played), role: 'context', facts: [played] });
   } else if (c === 'forced') {
-    sentences.push({ text: 'It was the only legal move.', role: 'context', facts: [] });
+    sentences.push({ text: played >= 0 ? `There’s only one legal move. ${explain(played)}` : 'There’s only one legal move.', role: 'context', facts: played >= 0 ? [played] : [] });
   } else if (good) {
     primary = pick((f, k) => f.where === 'played' && f.side === player && tactical(k));
     const sayLater = (k: number) => {
@@ -212,21 +212,12 @@ export function compose(input: ComposeInput): CoachOutput {
     } else {
       const pos = pick((f) => f.where === 'played' && f.side === player && f.kind === 'rookActivity');
       if (pos >= 0) { primary = pos; say(pos, 'why'); }
-      const k = engineLine('played');
-      if (k >= 0 && lines[k]!.labels.length > 1) {
-        const L = lines[k]!;
-        sentences.push({
-          text: c === 'best' || c === 'great' || c === 'brilliant'
-            ? `It is the engine’s top choice; the main line continues ${joinLine(L.labels.slice(1))}.`
-            : `The engine’s line continues ${joinLine(L.labels.slice(1))}.`,
-          role: 'fallback', facts: [k],
-        });
-      }
+      else if (played >= 0) sentences.push({ text: explain(played), role: 'why', facts: [played] });
     }
     if (!['best', 'great', 'brilliant'].includes(c) && input.bestUci !== input.playedUci) {
       const b = engineLine('best');
       if (b >= 0) {
-        improvement = `The engine’s first choice was ${lines[b]!.labels[0]} (${evB}).`;
+        improvement = "Another option is " + lines[b]!.labels[0] + ". It " + facts[b]!.detail;
         sentences.push({ text: improvement, role: 'better', facts: [b] });
       }
     }
@@ -257,21 +248,19 @@ export function compose(input: ComposeInput): CoachOutput {
     }
     if (better >= 0 && !used.has(better)) {
       const fb = facts[better]!, Lb = lines[better]!;
-      say2(better, 'better', fb.atPly > 0 && !['mateMissed', 'materialSwing'].includes(fb.kind)
-        ? `Better was ${Lb.labels[0]}: after ${joinLine(Lb.labels.slice(0, fb.atPly))}, `
-        : `Better was ${Lb.labels[0]}: `);
+      const setup = fb.atPly > 0 && !['mateMissed', 'materialSwing'].includes(fb.kind);
+      say2(better, 'better', setup ? `After ${joinLine(Lb.labels.slice(0, fb.atPly))}, ` : '');
       if (primary < 0) primary = better;
     }
     const b = engineLine('best');
     if (b >= 0) {
-      const L = lines[b]!;
-      improvement = `Better was ${L.labels[0]} (${evB} instead of ${evA}).`;
-      if (!used.has(better) || better < 0) {
-        const pl = engineLine('played');
-        const fallback = answer < 0 && positional < 0 && better < 0 && pl >= 0 && lines[pl]!.labels.length > 1;
-        sentences.push(fallback
-          ? { text: `After ${lines[pl]!.labels[0]}, the engine’s main line is ${joinLine(lines[pl]!.labels.slice(1))} (${evA}). Stronger was ${L.labels[0]} (${evB}), with the idea ${joinLine(L.labels.slice(1)) || L.labels[0]}.`, role: 'fallback', facts: [pl, b] }
-          : { text: improvement, role: 'better', facts: [b] });
+      improvement = `A stronger choice is ${lines[b]!.labels[0]}. It ${facts[b]!.detail}`;
+      if (!used.has(better)) {
+        const reply = played >= 0 ? lines[played]!.labels[1] : undefined;
+        if (answer < 0 && positional < 0 && unsound < 0 && reply) {
+          sentences.push({ text: `After ${lines[played]!.labels[0]}, ${reply} ${facts[played]!.replyIdea}`, role: 'answer', facts: [played] });
+        }
+        sentences.push({ text: improvement, role: 'better', facts: [b] });
       } else {
         improvement = sentences.find((s) => s.facts.includes(better))?.text ?? improvement;
       }
@@ -279,7 +268,7 @@ export function compose(input: ComposeInput): CoachOutput {
   }
 
   // Learning point keyed by the main fact.
-  let learningPoint = good ? '' : GENERIC_PRINCIPLE.bad;
+  let learningPoint = '';
   if (primary >= 0) {
     const f = facts[primary]!;
     const pr = PRINCIPLES[f.kind];

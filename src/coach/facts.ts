@@ -8,7 +8,7 @@ import { Chess, type Move, type PieceSymbol } from 'chess.js';
 import type { EngineScore } from '../engine/types';
 import type { Color } from '../pgn/types';
 import {
-  attackersOf, attacksFrom, balance, direction, firstTwo, other, parseFen, see, slideDirs, sqIdx, sqName, VALUE,
+  PIECE_NAME, attackersOf, attacksFrom, balance, direction, firstTwo, other, parseFen, see, slideDirs, sqIdx, sqName, VALUE,
   fileOf, rankOf, kingSquare, type Grid, type Side,
 } from './geometry';
 
@@ -35,6 +35,8 @@ export interface CoachFact {
   value?: number;
   /** Detail used by templates (e.g. 'absolute' pin, 'check' discovery, 'castling' king safety). */
   detail?: string;
+  /** Immediate reply in the played engine line. */
+  replyIdea?: string;
   /** UCI moves from the analysed move's fenBefore. For 'played' facts it starts with the played move. */
   evidence: string[];
 }
@@ -70,6 +72,56 @@ export interface Line {
   moves: Move[];
   fens: string[];
   grids: Grid[];
+}
+
+/** Explain a move on a replayed line. Keep every named target for the prose audit. */
+function moveIdea(line: Line, ply = 0): Pick<CoachFact, 'detail' | 'squares'> {
+  const m = line.moves[ply];
+  const squares: string[] = [];
+  if (!m) return { squares };
+  const before = line.grids[ply]!, after = line.grids[ply + 1]!;
+  const from = sqIdx(m.from), to = sqIdx(m.to), enemy = other(m.color);
+  const piece = PIECE_NAME[m.piece];
+  const name = (i: number) => {
+    squares.push(sqName(i));
+    return sqName(i);
+  };
+  const idea = (detail: string) => ({ detail, squares });
+  if (m.san.endsWith('#')) return idea('is checkmate. The king has no legal escape.');
+  if (m.isKingsideCastle() || m.isQueensideCastle()) {
+    const rook = (m.isKingsideCastle() ? 'f' : 'd') + m.to[1];
+    return idea(`gets the king out of the centre and brings the rook to ${name(sqIdx(rook))}.`);
+  }
+  if (m.promotion) return idea(`turns the pawn into a ${PIECE_NAME[m.promotion]}.`);
+  const old = attacksFrom(before, from);
+  const fresh = attacksFrom(after, to).filter(i => !old.includes(i));
+  const targets = fresh.filter(i => after[i]?.color === enemy && after[i]!.type !== 'k')
+    .sort((a, b) => VALUE[after[b]!.type] - VALUE[after[a]!.type]);
+  const develops = 'nb'.includes(m.piece) && m.from[1] === (m.color === 'w' ? '1' : '8');
+  const lead = m.captured
+    ? `${(ply ? line.moves[ply - 1]?.captured && line.moves[ply - 1]?.to === m.to : line.prevCapture?.to === m.to) ? 'recaptures' : 'takes'} the ${PIECE_NAME[m.captured]}`
+    : develops ? `develops the ${piece}` : '';
+  if (m.san.endsWith('+')) return idea(lead ? `${lead} with check.` : 'gives check, so the king has to be protected first.');
+  if (targets.length) {
+    const t = targets[0]!;
+    return idea(`${lead ? lead + ' and ' : ''}attacks the ${PIECE_NAME[after[t]!.type]} on ${name(t)}.`);
+  }
+  const guards = fresh.find(i => after[i]?.color === m.color && after[i]!.type !== 'k' && attackersOf(after, i, enemy).length);
+  if (guards !== undefined) return idea(`${lead ? lead + ' and ' : ''}helps defend the ${PIECE_NAME[after[guards]!.type]} on ${name(guards)}.`);
+  if (lead && m.captured) return idea(`${lead} on ${m.to}.`);
+  const centre = fresh.filter(i => ['d4', 'd5', 'e4', 'e5'].includes(sqName(i)));
+  if (centre.length) {
+    const opens = m.piece === 'p' ? attackersOf(before, from, m.color).find(i => before[i]?.type === 'b') : undefined;
+    const start = opens !== undefined ? `opens the diagonal for the bishop on ${name(opens)} and ` : lead ? lead + ' and ' : '';
+    return idea(`${start}controls ${centre.map(name).join(' and ')}.`);
+  }
+  if (attackersOf(before, from, enemy).length && !attackersOf(after, to, enemy).length)
+    return idea(`moves the ${piece} out of attack. No enemy piece attacks ${m.to}.`);
+  const support = fresh.find(i => after[i]?.color === m.color && after[i]!.type !== 'k');
+  if (support !== undefined) return idea(`${lead ? lead + ' and ' : ''}supports the ${PIECE_NAME[after[support]!.type]} on ${name(support)}.`);
+  const space = fresh.filter(i => !after[i]).sort((a,b) => m.color === 'w' ? b-a : a-b);
+  if (space.length) return idea(`${lead || 'moves the ' + piece} to ${m.to}, covering ${space.slice(0, 2).map(name).join(' and ')}.`);
+  return idea(`brings the ${piece} from ${m.from} to ${m.to}.`);
 }
 
 /** Replays a UCI line; stops (without throwing) at the first illegal move. */
@@ -281,7 +333,7 @@ export function detectDeflection(line: Line, i: number): CoachFact | null {
 export function detectPromotion(line: Line, i: number): CoachFact | null {
   const m = line.moves[i];
   if (!m?.promotion) return null;
-  return { kind: 'promotion', side: toColor(m.color), where: line.where, atPly: i, squares: [m.from, m.to],
+  return { kind: 'promotion', detail: PIECE_NAME[m.promotion], side: toColor(m.color), where: line.where, atPly: i, squares: [m.from, m.to],
     pieces: [{ sq: m.from, type: 'p', color: toColor(m.color) }], evidence: line.uci.slice(0, i + 1) };
 }
 
@@ -451,8 +503,10 @@ export function detectFacts(input: FactInput): CoachFact[] {
 
   facts.push(...detectPositional(played, input));
 
-  if (best) facts.push({ kind: 'engineLine', side: input.player, where: 'best', atPly: 0, squares: [], pieces: [], evidence: best.uci.slice(0, 4) });
-  facts.push({ kind: 'engineLine', side: input.player, where: 'played', atPly: 0, squares: [], pieces: [], evidence: played.uci.slice(0, 4) });
+  if (best) facts.push({ kind: 'engineLine', side: input.player, where: 'best', atPly: 0, ...moveIdea(best), pieces: [], evidence: best.uci.slice(0, 4) });
+  const first = moveIdea(played), reply = moveIdea(played, 1);
+  facts.push({ kind: 'engineLine', side: input.player, where: 'played', atPly: 0, detail: first.detail, replyIdea: reply.detail,
+    squares: [...first.squares, ...reply.squares], pieces: [], evidence: played.uci.slice(0, 4) });
 
   // De-duplicate (same kind/side/line/squares) and sort.
   const seen = new Set<string>();

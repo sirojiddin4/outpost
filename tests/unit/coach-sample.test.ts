@@ -22,6 +22,22 @@ describe.runIf(existsSync(evalsPath))('coach on the sample game (recorded engine
   const opening = identifyOpening(openings, game.plies.map((p) => p.fenAfter));
   const review = buildReview(game, evals, { openings, opening, pov: 'black' });
 
+  it('explains development, threats and alternatives from the board', () => {
+    expect(review.moves[0]!.explanation).toContain('bishop on f1');
+    expect(review.moves[4]!.explanation).toContain('develops the knight and attacks the queen on d5');
+    expect(review.moves[9]!.explanation).toContain('6.Nf3 develops the knight');
+    expect(review.moves[9]!.improvementSuggestion).toContain('attacks the queen on d1');
+    for (const move of review.moves) {
+      expect(move.explanation).not.toMatch(/undefined|engine’s main line|known opening move/);
+    }
+  });
+
+  it('keeps the same board evidence when reviewing as White', () => {
+    const white = buildReview(game, evals, { openings, opening, pov: 'white' });
+    expect(auditReview(white.moves)).toEqual([]);
+    expect(white.moves[9]!.explanation).toBe(review.moves[9]!.explanation);
+  });
+
   it('every sentence naming a move or square is backed by a fact with a legal evidence line', () => {
     expect(auditReview(review.moves)).toEqual([]);
   });
