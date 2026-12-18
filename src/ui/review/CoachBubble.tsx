@@ -22,6 +22,7 @@ function Rich({ text }: { text: string }) {
 const ACTION_LABEL: Record<string, string> = { why: 'Show idea', best: 'Best line', played: 'Engine reply' };
 
 export function CoachBubble(props: {
+  takeaway: string | null;
   game: ParsedGame;
   opening: OpeningInfo | null;
   ply: number;
@@ -84,7 +85,10 @@ export function CoachBubble(props: {
     <section className="coach" aria-live="polite">
       <div className="coach-main">
         <img className="coach-avatar" src={import.meta.env.BASE_URL + 'coach.png'} alt="Chess coach" />
-        <div className="coach-body">{body}</div>
+        <div className="coach-body">
+          {body}
+          {props.takeaway && <p className="takeaway"><strong>For your next game</strong> {props.takeaway}</p>}
+        </div>
       </div>
       <div className="coach-tools">
         {move && !props.exploring && !demo && (

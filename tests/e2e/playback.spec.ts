@@ -16,4 +16,7 @@ test('play pauses at a turning point and Next advances one move', async ({ page 
   await page.getByRole('button', { name: 'Next move' }).click();
   await expect(page.locator('main.review')).toHaveAttribute('data-ply', '7');
   await expect(play).toBeDisabled();
+  await expect(page.locator('.takeaway')).toContainText('Revisit move 3');
+  await page.getByRole('button', { name: 'Previous move' }).click();
+  await expect(page.locator('.takeaway')).toHaveCount(0);
 });

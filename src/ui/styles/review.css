@@ -214,3 +214,6 @@
   .navbar .nav-btn[aria-label="Next move"], .navbar .nav-btn[aria-label="Previous move"] { flex-shrink: 0; width: 54px; }
   .navbar .nav-btn[aria-label="Next move"] svg { display: none; }
 }
+
+.takeaway { margin: 12px 0 0; line-height: 1.5; }
+.takeaway strong { display: block; color: var(--accent); margin-bottom: 3px; }

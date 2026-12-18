@@ -1,3 +1,4 @@
+import { gameTakeaway } from '../../coach/takeaway';
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import { Chess } from 'chess.js';
 import type { EngineScore } from '../../engine/types';
@@ -231,7 +232,8 @@ export function ReviewScreen({ input, onNewGame }: { input: GameInput; onNewGame
           </div>
         ) : (
           <>
-            <CoachBubble game={game} opening={input.opening} ply={ply} move={move} analysing={analysing} userColor={userColor}
+            <CoachBubble takeaway={review && ply === n && !explore && !demo ? gameTakeaway(review.moves, userColor) : null}
+              game={game} opening={input.opening} ply={ply} move={move} analysing={analysing} userColor={userColor}
               showBest={showBest} onToggleBest={() => setShowBest((x) => !x)} exploring={!!explore}
               demo={demo} onDemo={(ill) => setDemo(ill ? { ill, step: ill.focus, playing: false } : null)} onDemoStep={demoStep}
               />
