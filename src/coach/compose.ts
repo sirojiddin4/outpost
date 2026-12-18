@@ -6,7 +6,7 @@
 import { Chess } from 'chess.js';
 import type { EngineScore } from '../engine/types';
 import type { Color } from '../pgn/types';
-import type { CoachFact, FactPiece } from './facts';
+import type { CoachFact } from './facts';
 import { PIECE_NAME } from './geometry';
 import { PRINCIPLES } from './principles';
 
@@ -61,7 +61,6 @@ export interface ComposeInput {
   pov: Color | null;
 }
 
-const otherColor = (c: Color): Color => (c === 'white' ? 'black' : 'white');
 const cap = (s: string) => s.charAt(0).toUpperCase() + s.slice(1);
 
 /** SAN with move numbers for a UCI line from `fen`. Throws on an illegal move (an invariant). */
@@ -78,204 +77,87 @@ export function numberedLine(fen: string, uci: string[]): { san: string[]; label
   return { san, labels, fens };
 }
 
-/** "15.Qxh7+ Kf8 16.Qh8#" from labels, dropping repeated move numbers. */
-function joinLine(labels: string[]): string {
-  return labels.map((l, i) => (i > 0 && l.includes('…') ? l.replace(/^\d+…/, '') : l)).join(' ');
-}
-
-/** Net material in words; exact for the common amounts, otherwise "material (+n)". */
-function material(v: number): string {
-  const exact: Record<number, string> = { 1: 'a pawn', 2: 'two pawns', 3: 'a piece', 5: 'a rook’s worth of material', 9: 'a queen’s worth of material' };
-  return exact[v] ?? `about ${v} pawns’ worth of material`;
-}
-
-const pname = (p: FactPiece | undefined) => (p ? PIECE_NAME[p.type] : 'piece');
-const at = (p: FactPiece | undefined) => (p ? `the ${pname(p)} on ${p.sq}` : 'a piece');
-
-/** ": 1.Qh5 … 3.Qf7#" when the line reaches mate, otherwise ", starting 1.Qh5 …". */
-function mateLine(labels: string[]): string {
-  if (!labels.length) return '';
-  return labels.at(-1)!.includes('#') ? `: ${joinLine(labels)}` : `, starting ${joinLine(labels)}`;
-}
-
-/** A pinned piece that cannot move along the pin line at all (knights; bishops on files/ranks; rooks on diagonals). */
-function stuck(f: CoachFact): boolean {
-  const [a, b] = [f.squares[0]!, f.squares[1]!];
-  const straight = a[0] === b[0] || a[1] === b[1];
-  const t = f.pieces[1]?.type;
-  return t === 'n' || (t === 'b' && straight) || (t === 'r' && !straight);
-}
-
-function mateText(n: number | undefined): string {
-  return n ? `mate in ${n}` : 'mate';
-}
-
+/** Keep the variation in the board replay. Explain only the main consequence here. */
 export function compose(input: ComposeInput): CoachOutput {
-  const { facts, player } = input;
-  const opp = otherColor(player);
-  const who = (c: Color) => (input.pov ? (c === input.pov ? 'you' : 'your opponent') : c === 'white' ? 'White' : 'Black');
-  const Who = (c: Color) => cap(who(c));
-  const conj = (c: Color, base: string, s: string) => (who(c) === 'you' ? base : s);
-
-  const lines = facts.map((f) => numberedLine(input.fenBefore, f.evidence));
-  const sentences: CoachSentence[] = [];
-  const used = new Set<number>();
-
-  /** Present-tense clause describing fact k, starting with its key move. */
-  const describe = (k: number): string | null => {
-    const f = facts[k]!, L = lines[k]!;
-    const key = L.labels[f.atPly] ?? '';
-    const rest = joinLine(L.labels.slice(f.atPly + 1));
-    const p = f.pieces;
+  const { facts, player, classification } = input;
+  const lines = facts.map(f => numberedLine(input.fenBefore, f.evidence));
+  const played = facts.findIndex(f => f.kind === 'engineLine' && f.where === 'played');
+  const best = facts.findIndex(f => f.kind === 'engineLine' && f.where === 'best');
+  const bad = ['inaccuracy', 'mistake', 'miss', 'blunder'].includes(classification);
+  const positional = ['development', 'pawnStructure', 'kingSafety'];
+  const primary = facts.findIndex(f => {
+    if (f.kind === 'engineLine') return false;
+    if (f.kind === 'mate' || f.kind === 'mateAllowed' || f.kind === 'mateMissed') return true;
+    if (classification === 'book' || classification === 'forced') return false;
+    if (positional.includes(f.kind) && f.detail !== 'driven') return bad && f.where === 'played' && f.side === player;
+    return bad ? (f.where === 'best' ? f.side === player : f.side !== player)
+      : f.where === 'played' && f.side === player;
+  });
+  const f = facts[primary] ?? facts[played]!;
+  const p = f.pieces;
+  const name = (i: number) => p[i] ? PIECE_NAME[p[i]!.type] : 'piece';
+  const actor = input.pov === f.side ? 'you' : input.pov ? 'your opponent' : cap(f.side);
+  const missed = f.where === 'best';
+  const lead = missed ? `${cap(actor)} missed a chance to` :
+    f.side !== player ? `This lets ${actor}` : f.atPly ? `${cap(actor)} can now` : 'This move sets up a chance to';
+  const explain = (): string => {
+    if (!missed && f.atPly === 0 && f.side === player) {
+      if (f.kind === 'hanging') return `The ${name(1)} ${f.detail === 'undefended' ? 'was undefended' : 'needed more protection'}, so taking it wins material.`;
+      if (f.kind === 'pin') return `The ${name(1)} is pinned. Moving it off the line would expose the ${name(2)} behind it.`;
+      if (f.kind === 'promotion') return `The pawn reaches the last rank and becomes a ${f.detail}.`;
+    }
     switch (f.kind) {
-      case 'mateAllowed': return `${Who(f.side)} ${conj(f.side, 'have', 'has')} a forced ${mateText(f.value)}${mateLine(L.labels.slice(1))}.`;
-      case 'mateMissed': return `${Who(f.side)} had a forced ${mateText(f.value)}${mateLine(L.labels)}.`;
-      case 'mate': return f.value ? `${key} forces ${mateText(f.value)}${rest ? mateLine(L.labels.slice(1)) : ''}.` : `${key} is checkmate.`;
-      case 'backRank': return `It is a back-rank mate: ${at(p[1])} is stuck on its first rank when ${at(p[0])} arrives.`;
+      case 'mateAllowed': return f.value === 1 ? `This lets ${actor} deliver checkmate on the very next move.` : `This leaves the king exposed. ${cap(actor)} can now force checkmate in ${f.value} moves.`;
+      case 'mateMissed': return f.value === 1 ? 'There was a checkmate in one here. Look for a check that covers every escape.' : `${cap(actor)} missed a forced checkmate in ${f.value} moves.`;
+      case 'mate': return f.value ? `The king can’t escape. ${cap(actor)} can force checkmate in ${f.value} more ${f.value === 1 ? 'move' : 'moves'}.` : 'Checkmate! The king can’t escape and there’s no way to stop the check.';
+      case 'backRank': return 'The king is boxed in on the back rank, so a check along that rank ends the game.';
       case 'fork': {
-        const t = p.slice(1).map(at);
-        return `${key} forks ${t.slice(0, -1).join(', ')} and ${t.at(-1)}${rest ? ` (${rest})` : ''}${f.value && f.value >= 2 ? `, winning ${material(f.value)}` : ''}.`;
+        const targets = name(1) === name(2) ? `both ${name(1)}s` : `the ${name(1)} and the ${name(2)}`;
+        return !missed && !f.atPly ? `The ${name(0)} attacks ${targets} at once. That’s a fork.` : `${lead} attack ${targets} at once with the ${name(0)}.`;
       }
-      case 'pin': return f.detail === 'absolute'
-        ? `${key} pins ${at(p[1])} to the king${stuck(f) ? ' — it cannot legally move' : ''}${rest ? `, and ${rest} follows` : ''}.`
-        : `${key} pins ${at(p[1])} to ${at(p[2])}${rest ? `, and ${rest} wins material` : ''}.`;
-      case 'skewer': return `${key} skewers ${at(p[1])}: once it moves, ${at(p[2])} behind it is lost (${rest}).`;
-      case 'discovered': return f.detail === 'check'
-        ? `${key} uncovers a discovered check from ${at(p[0])}.`
-        : `${key} uncovers an attack by ${at(p[0])} on ${at(p[2])}, which falls (${rest}).`;
-      case 'trapped': return `After ${key}, ${at(p[0])} is trapped — every square it can reach loses it${rest ? ` (${rest})` : ''}.`;
-      case 'overload': return `The ${pname(p[0])} on ${f.squares[0]} is overloaded: it guards both ${f.squares[1]} and ${f.squares[2]}. ${key} exploits it: ${joinLine(L.labels.slice(f.atPly))}.`;
-      case 'deflection': return `${key} lures the ${pname(p[0])} away from ${f.squares[0]}, and then ${L.labels[f.atPly + 2]} lands on ${f.squares[2]}, the square it was guarding.`;
-      case 'hanging': return f.detail === 'undefended'
-        ? `${key} wins ${at(p[1])}, which was undefended.`
-        : `${key} wins ${material(f.value ?? 2)}: ${at(p[1])} had too few defenders${rest ? ` (${rest})` : ''}.`;
-      case 'promotion': return `${key} promotes the pawn to a ${f.detail}.`;
-      case 'materialSwing': return `The sequence ${joinLine(L.labels.slice(f.atPly))} nets ${Who(f.side) === 'You' ? 'you' : who(f.side) === 'your opponent' ? 'your opponent' : Who(f.side)} ${material(f.value ?? 2)}.`;
-      case 'sacSound': return `${key} offers ${at(p[0])}. ${rest ? `One possible continuation is ${rest}.` : ''}`;
-      case 'sacUnsound': return `${key} gives up too much material. ${L.labels[1] ? `Watch for ${L.labels[1]}.` : ''}`;
-      case 'kingSafety': return f.detail === 'driven'
-        ? `${key} drives the king to ${f.squares[1]} (${L.labels[f.atPly + 1]}), and it can no longer castle.`
-        : f.detail === 'castling'
-        ? `${key} moves the king and gives up the right to castle.`
-        : `${key} pushes a pawn in front of the king on ${f.squares[2]}, loosening its shelter.`;
-      case 'development': return `${key} brings the queen out while ${f.value} minor pieces are still at home.`;
-      case 'pawnStructure': return f.detail === 'doubled'
-        ? `${key} leaves doubled pawns on the ${f.squares.join('- and ')}-file.`
-        : `${key} leaves an isolated pawn on the ${f.squares.join('- and ')}-file.`;
-      case 'rookActivity': return f.detail === 'seventh'
-        ? `${key} puts the rook on the seventh rank. Look for pawns it can attack from the side.`
-        : `${key} puts the rook on the ${f.detail} ${f.squares[0]![0]}-file. Look for a way into the opposing position along that file.`;
-      default: return null;
-    }
-  };
-
-  const say2 = (k: number, role: CoachSentence['role'], prefix: string) => {
-    const d = describe(k);
-    if (!d) return false;
-    used.add(k);
-    // A leading move label ("15.Qxh7+") or a side name stays as is; other words are lower-cased after a prefix.
-    const body = !prefix || /^\d/.test(d) || /^(White|Black|You)\b/.test(d) ? d : d.charAt(0).toLowerCase() + d.slice(1);
-    sentences.push({ text: prefix + body, role, facts: [k] });
-    return true;
-  };
-  const say = (k: number, role: CoachSentence['role']) => say2(k, role, '');
-
-  const tactical = (k: number) => facts[k]!.detail === 'driven' || !['engineLine', 'kingSafety', 'development', 'pawnStructure', 'rookActivity'].includes(facts[k]!.kind);
-  const idx = facts.map((_, k) => k);
-  const pick = (pred: (f: CoachFact, k: number) => boolean) => idx.find((k) => pred(facts[k]!, k)) ?? -1;
-  const engineLine = (where: 'best' | 'played') => idx.find((k) => facts[k]!.kind === 'engineLine' && facts[k]!.where === where) ?? -1;
-
-  const c = input.classification;
-  const good = ['brilliant', 'great', 'best', 'excellent', 'good'].includes(c);
-  const explain = (k: number) => `${lines[k]!.labels[0]} ${facts[k]!.detail ?? 'is worth considering.'}`;
-  const played = engineLine('played');
-  let primary = -1;
-  let improvement = '';
-
-  if (c === 'book') {
-    if (played >= 0) sentences.push({ text: explain(played), role: 'context', facts: [played] });
-  } else if (c === 'forced') {
-    sentences.push({ text: played >= 0 ? `There’s only one legal move. ${explain(played)}` : 'There’s only one legal move.', role: 'context', facts: played >= 0 ? [played] : [] });
-  } else if (good) {
-    primary = pick((f, k) => f.where === 'played' && f.side === player && tactical(k));
-    const sayLater = (k: number) => {
-      const f = facts[k]!;
-      return f.atPly > 0 && !['mate', 'mateMissed', 'mateAllowed', 'backRank', 'materialSwing'].includes(f.kind)
-        ? say2(k, 'why', `After ${joinLine(lines[k]!.labels.slice(0, f.atPly))}, `)
-        : say(k, 'why');
-    };
-    if (primary >= 0) {
-      sayLater(primary);
-      const second = pick((f, k) => k !== primary && f.where === 'played' && f.side === player && tactical(k) && f.kind !== facts[primary]!.kind
-        && f.kind !== 'materialSwing');
-      if (second >= 0) sayLater(second);
-    } else {
-      const pos = pick((f) => f.where === 'played' && f.side === player && f.kind === 'rookActivity');
-      if (pos >= 0) { primary = pos; say(pos, 'why'); }
-      else if (played >= 0) sentences.push({ text: explain(played), role: 'why', facts: [played] });
-    }
-    if (!['best', 'great', 'brilliant'].includes(c) && input.bestUci !== input.playedUci) {
-      const b = engineLine('best');
-      if (b >= 0) {
-        improvement = "Another option is " + lines[b]!.labels[0] + ". It " + facts[b]!.detail;
-        sentences.push({ text: improvement, role: 'better', facts: [b] });
-      }
-    }
-  } else {
-    // Inaccuracy, mistake, blunder, miss.
-    const answer = pick((f, k) => f.where === 'played' && f.side === opp && tactical(k));
-    const better = pick((f, k) => f.where === 'best' && f.side === player && tactical(k));
-    const positional = pick((f) => f.where === 'played' && f.side === player && ['kingSafety', 'development', 'pawnStructure'].includes(f.kind));
-    const unsound = pick((f) => f.kind === 'sacUnsound');
-
-    if (c === 'miss' && better >= 0) {
-      primary = better;
-      const whose = who(opp) === 'you' ? 'Your' : `${Who(opp)}’s`;
-      const fm = facts[better]!, lm = lines[better]!;
-      const lead = fm.atPly > 0 && !['mateMissed', 'materialSwing'].includes(fm.kind) ? `after ${joinLine(lm.labels.slice(0, fm.atPly))}, ` : '';
-      say2(better, 'better', `${whose} previous move left a chance: ${lead}`);
-    }
-    if (unsound >= 0 && !used.has(unsound)) { say(unsound, 'why'); if (primary < 0) primary = unsound; }
-    if (answer >= 0) {
-      const f = facts[answer]!;
-      const prefix = f.kind === 'mateAllowed' || f.atPly <= 1 ? (f.kind === 'mateAllowed' ? '' : 'In reply, ') : `After ${joinLine(lines[answer]!.labels.slice(1, f.atPly))}, `;
-      if (f.kind === 'mateAllowed') say(answer, 'answer');
-      else say2(answer, 'answer', prefix);
-      if (primary < 0) primary = answer;
-    } else if (positional >= 0) {
-      say(positional, 'why');
-      if (primary < 0) primary = positional;
-    }
-    if (better >= 0 && !used.has(better)) {
-      const fb = facts[better]!, Lb = lines[better]!;
-      const setup = fb.atPly > 0 && !['mateMissed', 'materialSwing'].includes(fb.kind);
-      say2(better, 'better', setup ? `After ${joinLine(Lb.labels.slice(0, fb.atPly))}, ` : '');
-      if (primary < 0) primary = better;
-    }
-    const b = engineLine('best');
-    if (b >= 0) {
-      improvement = `A stronger choice is ${lines[b]!.labels[0]}. It ${facts[b]!.detail}`;
-      if (!used.has(better)) {
-        const reply = played >= 0 ? lines[played]!.labels[1] : undefined;
-        if (answer < 0 && positional < 0 && unsound < 0 && reply) {
-          sentences.push({ text: `After ${lines[played]!.labels[0]}, ${reply} ${facts[played]!.replyIdea}`, role: 'answer', facts: [played] });
+      case 'pin': return `${lead} pin the ${name(1)}. Moving it off the line would expose the ${name(2)} behind it.`;
+      case 'skewer': return `${lead} attack the ${name(1)}. Once it moves, the ${name(2)} behind it is exposed.`;
+      case 'discovered': return `${lead} open a line for the ${name(0)} to ${f.detail === 'check' ? 'give check' : 'attack the ' + name(2)}.`;
+      case 'trapped': return `${lead} trap the ${name(0)}. It has no safe square left.`;
+      case 'overload': return `${lead} exploit an overworked ${name(0)}. It can’t defend both targets at once.`;
+      case 'deflection': return `${lead} draw the ${name(0)} away from the square it needs to defend.`;
+      case 'hanging': return `${lead} win the ${name(1)}. ${f.detail === 'undefended' ? 'Nothing protects it.' : 'There aren’t enough defenders to save it.'}`;
+      case 'promotion': return `${lead} turn a pawn into a ${f.detail}.`;
+      case 'materialSwing': {
+        const line = lines[primary]!;
+        const capture = line.san.findIndex((san, i) => san.includes('x') && (i % 2 === 0) === (f.side === player));
+        if (capture >= 0) {
+          const g = new Chess(capture ? line.fens[capture - 1]! : input.fenBefore);
+          const piece = g.move(line.san[capture]!).captured!;
+          return `${lead} take the ${PIECE_NAME[piece]} and come out ahead after the exchanges.`;
         }
-        sentences.push({ text: improvement, role: 'better', facts: [b] });
-      } else {
-        improvement = sentences.find((s) => s.facts.includes(better))?.text ?? improvement;
+        return `${lead} gain material in the exchanges that follow.`;
+      }
+      case 'sacSound': return `The ${name(0)} is offered as a sacrifice. Look at what happens if it’s taken.`;
+      case 'sacUnsound': return `Giving up the ${name(0)} costs too much. The follow-up doesn’t make up for the loss.`;
+      case 'kingSafety': return f.detail === 'driven' ? `${lead} force the opposing king to move and take away castling rights.` : f.detail === 'castling' ? 'Moving the king now gives up the option to castle later.' : 'Pushing this pawn weakens the cover in front of the king.';
+      case 'development': return 'The queen comes out early. The other side can gain time by developing a piece that attacks it.';
+      case 'pawnStructure': return f.detail === 'doubled' ? 'Two pawns are now on the same file, so they can’t protect each other.' : 'This leaves an isolated pawn. It will need help from a piece if it comes under attack.';
+      case 'rookActivity': return f.detail === 'seventh' ? 'The rook reaches the seventh rank, where it can attack pawns from the side.' : 'The rook now has a clear path along the file without a friendly pawn in its way.';
+      default: {
+        if (bad && f.replyIdea) {
+          const reply = lines[played]!.san[1]!;
+          return `Watch for ${reply}. It ${f.replyIdea}`;
+        }
+        if (classification !== 'forced' && f.detail?.startsWith('develops')) {
+          return `This ${f.detail}`;
+        }
+        if (classification !== 'forced' && /^(attacks|helps defend|supports|takes|recaptures)/.test(f.detail ?? '')) {
+          const piece = new Chess(input.fenBefore).move(input.san).piece;
+          return `The ${PIECE_NAME[piece]} ${f.detail}`;
+        }
+        return `${classification === 'forced' ? 'This is the only legal move. It' : 'This'} ${f.detail}`;
       }
     }
-  }
-
-  // Learning point keyed by the main fact.
-  let learningPoint = '';
-  if (primary >= 0) {
-    const f = facts[primary]!;
-    const pr = PRINCIPLES[f.kind];
-    if (pr) learningPoint = f.side === player ? pr.gain : pr.loss;
-  }
-  if (c === 'book' || c === 'forced') learningPoint = '';
-
+  };
+  const sentences: CoachSentence[] = [{ text: explain(), role: 'why', facts: [primary >= 0 ? primary : played] }];
+  const improvement = best >= 0 ? `${lines[best]!.labels[0]} ${facts[best]!.detail}` : '';
+  const learningPoint = primary >= 0 ? PRINCIPLES[f.kind]?.[f.side === player ? 'gain' : 'loss'] ?? '' : '';
   const themes = [...new Set(facts.filter((f) => f.kind !== 'engineLine').map((f) => f.kind))];
   return {
     sentences, improvement, learningPoint, themes,

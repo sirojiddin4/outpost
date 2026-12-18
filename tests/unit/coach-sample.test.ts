@@ -25,9 +25,10 @@ describe.runIf(existsSync(evalsPath))('coach on the sample game (recorded engine
   it('explains development, threats and alternatives from the board', () => {
     expect(review.moves[0]!.explanation).toContain('bishop on f1');
     expect(review.moves[4]!.explanation).toContain('develops the knight and attacks the queen on d5');
-    expect(review.moves[9]!.explanation).toContain('6.Nf3 develops the knight');
+    expect(review.moves[9]!.explanation).toContain('develops the knight');
     expect(review.moves[9]!.improvementSuggestion).toContain('attacks the queen on d1');
     for (const move of review.moves) {
+      expect(move.coach.sentences).toHaveLength(1);
       expect(move.explanation).not.toMatch(/undefined|engine’s main line|known opening move/);
     }
   });

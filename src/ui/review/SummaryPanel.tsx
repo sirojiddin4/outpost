@@ -29,6 +29,7 @@ export function SummaryPanel({ review, game, userColor, onSeek, onStart }: {
         {sides.map((p) => (
           <div key={p.color} className={`duel-side ${p.color}${p.color === userColor ? ' me' : ''}`}>
             <div className="duel-name" title={p.name}>{p.name}</div>
+            {p.rating != null && <div className="duel-sub">PGN rating · {p.rating}</div>}
             <div className="duel-acc">{fmt(p.accuracy)}</div>
             <div className="duel-sub">Accuracy</div>
           </div>

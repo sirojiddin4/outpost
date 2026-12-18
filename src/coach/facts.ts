@@ -93,6 +93,8 @@ function moveIdea(line: Line, ply = 0): Pick<CoachFact, 'detail' | 'squares'> {
     return idea(`gets the king out of the centre and brings the rook to ${name(sqIdx(rook))}.`);
   }
   if (m.promotion) return idea(`turns the pawn into a ${PIECE_NAME[m.promotion]}.`);
+  if (m.piece === 'p' && m.to[1] === (m.color === 'w' ? '7' : '2'))
+    return idea('brings the pawn one step from promotion. Can the other side stop it?');
   const old = attacksFrom(before, from);
   const fresh = attacksFrom(after, to).filter(i => !old.includes(i));
   const targets = fresh.filter(i => after[i]?.color === enemy && after[i]!.type !== 'k')
@@ -104,6 +106,8 @@ function moveIdea(line: Line, ply = 0): Pick<CoachFact, 'detail' | 'squares'> {
   if (m.san.endsWith('+')) return idea(lead ? `${lead} with check.` : 'gives check, so the king has to be protected first.');
   if (targets.length) {
     const t = targets[0]!;
+    if (!lead && after[t]!.type !== 'p')
+      return idea(`puts pressure on the ${PIECE_NAME[after[t]!.type]} on ${name(t)} with the ${piece}.`);
     return idea(`${lead ? lead + ' and ' : ''}attacks the ${PIECE_NAME[after[t]!.type]} on ${name(t)}.`);
   }
   const guards = fresh.find(i => after[i]?.color === m.color && after[i]!.type !== 'k' && attackersOf(after, i, enemy).length);
@@ -113,12 +117,14 @@ function moveIdea(line: Line, ply = 0): Pick<CoachFact, 'detail' | 'squares'> {
   if (centre.length) {
     const opens = m.piece === 'p' ? attackersOf(before, from, m.color).find(i => before[i]?.type === 'b') : undefined;
     const start = opens !== undefined ? `opens the diagonal for the bishop on ${name(opens)} and ` : lead ? lead + ' and ' : '';
+    if (!start) return idea(`gives the ${piece} more influence in the centre by covering ${centre.map(name).join(' and ')}.`);
     return idea(`${start}controls ${centre.map(name).join(' and ')}.`);
   }
   if (attackersOf(before, from, enemy).length && !attackersOf(after, to, enemy).length)
     return idea(`moves the ${piece} out of attack. No enemy piece attacks ${m.to}.`);
   const support = fresh.find(i => after[i]?.color === m.color && after[i]!.type !== 'k');
   if (support !== undefined) return idea(`${lead ? lead + ' and ' : ''}supports the ${PIECE_NAME[after[support]!.type]} on ${name(support)}.`);
+  if (m.piece === 'p' && fresh.length) return idea(`claims space on the ${m.to[0]! < 'e' ? 'queenside' : 'kingside'} by controlling ${fresh.map(name).join(' and ')}.`);
   const space = fresh.filter(i => !after[i]).sort((a,b) => m.color === 'w' ? b-a : a-b);
   if (space.length) return idea(`${lead || 'moves the ' + piece} to ${m.to}, covering ${space.slice(0, 2).map(name).join(' and ')}.`);
   return idea(`brings the ${piece} from ${m.from} to ${m.to}.`);

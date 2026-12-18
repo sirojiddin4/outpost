@@ -34,7 +34,6 @@ export function CoachBubble(props: {
   demo: DemoState | null;
   onDemo: (ill: Illustration | null) => void;
   onDemoStep: (step: number) => void;
-  onDemoPlay: (playing: boolean) => void;
 }) {
   const { game, ply, move, demo } = props;
   const p = ply > 0 ? game.plies[ply - 1] : null;
@@ -70,7 +69,7 @@ export function CoachBubble(props: {
           <span className="eval-chip" title="Engine evaluation after the move (White’s point of view)">{formatScore(move.scoreAfter)}</span>
         </div>
         <div className="coach-text">
-          {move.coach.sentences.filter(s => s.role !== 'better').map((s, i) => (
+          {move.coach.sentences.map((s, i) => (
             <p key={i} className={`coach-s coach-s-${s.role}`}><Rich text={s.text} /></p>
           ))}
         </div>
@@ -87,18 +86,6 @@ export function CoachBubble(props: {
         <img className="coach-avatar" src={import.meta.env.BASE_URL + 'coach.png'} alt="Chess coach" />
         <div className="coach-body">{body}</div>
       </div>
-      {current && !demo && current.coach.sentences.filter(s => s.role === 'better').map((s, i) => (
-        <div className="coach-option" key={i}>
-          <div className="lesson-label">Alternative</div>
-          <p className="coach-s"><Rich text={s.text} /></p>
-        </div>
-      ))}
-      {current?.learningPoint && !demo && (
-        <aside className="coach-tip">
-          <div className="lesson-label">Coach’s tip</div>
-          {current.learningPoint}
-        </aside>
-      )}
       <div className="coach-tools">
         {move && !props.exploring && !demo && (
           <div className="coach-actions">
@@ -119,14 +106,14 @@ export function CoachBubble(props: {
             Depth {current.analysisDepth}{current.verified ? ' · double-checked' : ''} · {current.confidence} confidence
           </details>
         )}
-        {demo && <LineStepper demo={demo} onStep={props.onDemoStep} onPlay={props.onDemoPlay} onClose={() => props.onDemo(null)} />}
+        {demo && <LineStepper demo={demo} onStep={props.onDemoStep} onClose={() => props.onDemo(null)} />}
       </div>
     </section>
   );
 }
 
-function LineStepper({ demo, onStep, onPlay, onClose }: {
-  demo: DemoState; onStep: (s: number) => void; onPlay: (p: boolean) => void; onClose: () => void;
+function LineStepper({ demo, onStep, onClose }: {
+  demo: DemoState; onStep: (s: number) => void; onClose: () => void;
 }) {
   const { ill, step } = demo;
   const last = ill.steps.length - 1;
@@ -145,10 +132,6 @@ function LineStepper({ demo, onStep, onPlay, onClose }: {
         ))}
       </ol>
       <div className="stepper-controls">
-        <button type="button" className="nav-btn sm" aria-label="Start of line" onClick={() => onStep(0)} disabled={step === 0}>⏮</button>
-        <button type="button" className="nav-btn sm" aria-label="Previous step" onClick={() => onStep(step - 1)} disabled={step === 0}>◀</button>
-        <button type="button" className="nav-btn sm" aria-label={demo.playing ? 'Pause' : 'Play line'} onClick={() => onPlay(!demo.playing)}>{demo.playing ? '❚❚' : '▶▶'}</button>
-        <button type="button" className="nav-btn sm" aria-label="Next step" onClick={() => onStep(step + 1)} disabled={step === last}>▶</button>
         <button type="button" className="btn sm" onClick={onClose}>Back to game</button>
       </div>
     </div>

@@ -10,7 +10,7 @@ import { EvalBar } from './EvalBar';
 import { PlayerStrip } from './PlayerStrip';
 import { EvalGraph, type GraphMove } from './EvalGraph';
 import { MoveList } from './MoveList';
-import { NavBar } from './NavBar';
+import { FlipBoard, NavBar } from './NavBar';
 import { CoachBubble, type DemoState } from './CoachBubble';
 import type { BoardCircle } from './Board';
 import { SummaryPanel } from './SummaryPanel';
@@ -33,6 +33,7 @@ export function ReviewScreen({ input, onNewGame }: { input: GameInput; onNewGame
   const a = useAnalysis(input);
   const n = game.plies.length;
   const [ply, setPly] = useState(0);
+  const [playing, setPlaying] = useState(false);
   const [orientation, setOrientation] = useState<Color>(userColor);
   const [tab, setTab] = useState<'review' | 'summary'>('review');
   const [showBest, setShowBest] = useState(true);
@@ -43,7 +44,7 @@ export function ReviewScreen({ input, onNewGame }: { input: GameInput; onNewGame
   // Open on the summary once analysis completes.
   useEffect(() => { if (a.status === 'done') setTab('summary'); }, [a.status]);
 
-  const seek = useCallback((p: number) => { setExplore(null); setDemo(null); setPly(Math.max(0, Math.min(n, p))); }, [n]);
+  const seek = useCallback((p: number) => { setPlaying(false); setExplore(null); setDemo(null); setPly(Math.max(0, Math.min(n, p))); }, [n]);
   const demoStep = useCallback((s: number) => setDemo((d) => (d ? { ...d, step: Math.max(0, Math.min(d.ill.steps.length - 1, s)), playing: false } : d)), []);
 
   // Auto-play a coach line one move every 900 ms.
@@ -55,6 +56,21 @@ export function ReviewScreen({ input, onNewGame }: { input: GameInput; onNewGame
   }, [demo]);
 
   const review = a.review;
+  // Stop on the same positions highlighted in the evaluation graph.
+  useEffect(() => {
+    if (!playing) return;
+    if (!review || demo || explore || tab !== 'review' || ply >= n) {
+      setPlaying(false);
+      return;
+    }
+    const timer = setTimeout(() => {
+      const next = ply + 1;
+      setPly(next);
+      if (next === n || review.summary.turningPoints.includes(next)) setPlaying(false);
+    }, 1100);
+    return () => clearTimeout(timer);
+  }, [playing, review, demo, explore, tab, ply, n]);
+
   const scores: (EngineScore | null)[] = useMemo(
     () => review ? review.positionScores : (a.progress?.evals ?? new Array(n + 1).fill(null)).map((e) => e?.lines[0]?.score ?? null),
     [review, a.progress, n],
@@ -202,6 +218,7 @@ export function ReviewScreen({ input, onNewGame }: { input: GameInput; onNewGame
             <button role="tab" type="button" aria-selected={tab === 'review'} onClick={() => setTab('review')}>Review</button>
             <button role="tab" type="button" aria-selected={tab === 'summary'} disabled={!review} onClick={() => setTab('summary')}>Summary</button>
           </div>
+          <FlipBoard onFlip={() => setOrientation(o => o === 'white' ? 'black' : 'white')} />
           <button type="button" className="btn sm btn-ghost" onClick={onNewGame}>New game</button>
         </header>
 
@@ -217,7 +234,7 @@ export function ReviewScreen({ input, onNewGame }: { input: GameInput; onNewGame
             <CoachBubble game={game} opening={input.opening} ply={ply} move={move} analysing={analysing} userColor={userColor}
               showBest={showBest} onToggleBest={() => setShowBest((x) => !x)} exploring={!!explore}
               demo={demo} onDemo={(ill) => setDemo(ill ? { ill, step: ill.focus, playing: false } : null)} onDemoStep={demoStep}
-              onDemoPlay={(playing) => setDemo((d) => (d ? { ...d, playing, step: playing && d.step >= d.ill.steps.length - 1 ? 0 : d.step } : d))} />
+              />
             {explore && (
               <div className="explore-chip">
                 <span>Exploring: <span className="san">{explore.san.join(' ')}</span></span>
@@ -231,8 +248,14 @@ export function ReviewScreen({ input, onNewGame }: { input: GameInput; onNewGame
           </>
         )}
         {/* While a coach line is open, the navigation bar steps through that line. */}
-        <NavBar ply={demo ? demo.step : ply} max={demo ? demo.ill.steps.length - 1 : n} onSeek={demo ? demoStep : seek}
-          onFlip={() => setOrientation((o) => (o === 'white' ? 'black' : 'white'))} />
+        <NavBar playing={demo?.playing ?? playing} canPlay={!!review && !explore}
+          onPlay={() => {
+            setTab('review');
+            if (demo) setDemo({ ...demo, playing: !demo.playing });
+            else setPlaying(value => !value);
+          }}
+          ply={demo ? demo.step : ply} max={demo ? demo.ill.steps.length - 1 : n} onSeek={demo ? demoStep : seek}
+          />
       </aside>
     </main>
   );

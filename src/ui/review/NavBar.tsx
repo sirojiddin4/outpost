@@ -13,15 +13,23 @@ function Icon({ d, filled = true }: { d: string; filled?: boolean }) {
   );
 }
 
-export function NavBar(props: { ply: number; max: number; onSeek: (p: number) => void; onFlip: () => void }) {
+export function FlipBoard({ onFlip }: { onFlip: () => void }) {
+  return <button type="button" className="nav-btn" onClick={onFlip} aria-label="Flip board" title="Flip board (F)"><Icon d={I.flip} filled={false} /></button>;
+}
+
+export function NavBar(props: { playing: boolean; canPlay: boolean; onPlay: () => void; ply: number; max: number; onSeek: (p: number) => void }) {
   const { ply, max, onSeek } = props;
   return (
     <nav className="navbar" aria-label="Move navigation">
       <button type="button" className="nav-btn" onClick={() => onSeek(0)} disabled={ply === 0} aria-label="First move" title="First (Home)"><Icon d={I.first} /></button>
       <button type="button" className="nav-btn" onClick={() => onSeek(ply - 1)} disabled={ply === 0} aria-label="Previous move" title="Previous (←)"><Icon d={I.prev} /></button>
-      <button type="button" className="nav-btn primary" onClick={() => onSeek(ply + 1)} disabled={ply >= max} aria-label="Next move" title="Next (→)"><Icon d={I.next} /></button>
+      <button type="button" className="nav-btn primary" disabled={!props.canPlay || ply >= max}
+        onClick={props.onPlay} aria-label={props.playing ? 'Pause' : 'Play'}
+        title={props.playing ? 'Pause' : 'Play to the next turning point'}>
+        {props.playing ? '❚❚' : '▶'} {props.playing ? 'Pause' : 'Play'}
+      </button>
+      <button type="button" className="nav-btn" onClick={() => onSeek(ply + 1)} disabled={ply >= max} aria-label="Next move" title="Next (→)"><Icon d={I.next} /><span>Next</span></button>
       <button type="button" className="nav-btn" onClick={() => onSeek(max)} disabled={ply >= max} aria-label="Last move" title="Last (End)"><Icon d={I.last} /></button>
-      <button type="button" className="nav-btn" onClick={props.onFlip} aria-label="Flip board" title="Flip board (F)"><Icon d={I.flip} filled={false} /></button>
     </nav>
   );
 }
