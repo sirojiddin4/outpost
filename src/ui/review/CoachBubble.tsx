@@ -29,8 +29,6 @@ export function CoachBubble(props: {
   move: MoveAnalysis | null;
   analysing: boolean;
   userColor: 'white' | 'black';
-  showBest: boolean;
-  onToggleBest: () => void;
   exploring: boolean;
   demo: DemoState | null;
   onDemo: (ill: Illustration | null) => void;
@@ -39,7 +37,6 @@ export function CoachBubble(props: {
   const { game, ply, move, demo } = props;
   const p = ply > 0 ? game.plies[ply - 1] : null;
 
-  const current = p && !props.exploring ? move : null;
   let body: React.ReactNode;
   if (props.exploring) {
     body = <p className="coach-text">You are exploring your own moves. Use “Return to game” to go back to the moves that were played.</p>;
@@ -96,19 +93,10 @@ export function CoachBubble(props: {
             {ills.map((il) => (
               <button key={il.id} type="button" className={`chip${il.id === 'why' ? ' chip-primary' : ''}`} onClick={() => props.onDemo(il)}
                 title={il.id === 'why' ? `Play through: ${il.title}` : il.title}>
-                {il.id === 'why' ? `${ACTION_LABEL.why}: ${il.title}` : ACTION_LABEL[il.id] ?? il.title}
+                {ACTION_LABEL[il.id] ?? il.title}
               </button>
             ))}
-            <button type="button" className={`chip${props.showBest ? ' on' : ''}`} aria-pressed={props.showBest} onClick={props.onToggleBest} title="Toggle best-move arrow (B)">
-              Best move arrow
-            </button>
           </div>
-        )}
-        {current && !demo && (
-          <details className="coach-meta" key={ply}>
-            <summary>Analysis details</summary>
-            Depth {current.analysisDepth}{current.verified ? ' · double-checked' : ''} · {current.confidence} confidence
-          </details>
         )}
         {demo && <LineStepper demo={demo} onStep={props.onDemoStep} onClose={() => props.onDemo(null)} />}
       </div>

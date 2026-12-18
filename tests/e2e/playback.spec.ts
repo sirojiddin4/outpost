@@ -12,6 +12,17 @@ test('play pauses at a turning point and Next advances one move', async ({ page 
   await expect(play).toBeVisible({ timeout: 12000 });
   await expect(page.locator('main.review')).toHaveAttribute('data-ply', '6');
   await expect(page.locator('.coach-s')).toHaveCount(1);
+  await expect(page.getByText('Analysis details')).toHaveCount(0);
+  const buttons = page.locator('.coach-actions button');
+  await expect(buttons).toHaveCount(3);
+  for (const width of [320, 390, 1440]) {
+    await page.setViewportSize({ width, height: 844 });
+    expect(await buttons.evaluateAll(items => items.every(item =>
+      item.getBoundingClientRect().top === items[0]!.getBoundingClientRect().top && item.scrollWidth <= item.clientWidth
+    ))).toBe(true);
+    expect(await page.locator('.panel-head').evaluate(el => el.scrollWidth <= el.clientWidth)).toBe(true);
+  }
+  await page.setViewportSize({ width: 390, height: 844 });
   await expect(page.locator('.coach-s')).toContainText('checkmate');
   await page.getByRole('button', { name: 'Next move' }).click();
   await expect(page.locator('main.review')).toHaveAttribute('data-ply', '7');

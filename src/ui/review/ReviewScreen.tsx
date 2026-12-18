@@ -219,6 +219,8 @@ export function ReviewScreen({ input, onNewGame }: { input: GameInput; onNewGame
             <button role="tab" type="button" aria-selected={tab === 'review'} onClick={() => setTab('review')}>Review</button>
             <button role="tab" type="button" aria-selected={tab === 'summary'} disabled={!review} onClick={() => setTab('summary')}>Summary</button>
           </div>
+          <button type="button" className="nav-btn arrow-toggle" aria-label="Best move arrow"
+            title="Toggle best-move arrow (B)" aria-pressed={showBest} onClick={() => setShowBest(x => !x)}>↗</button>
           <FlipBoard onFlip={() => setOrientation(o => o === 'white' ? 'black' : 'white')} />
           <button type="button" className="btn sm btn-ghost" onClick={onNewGame}>New game</button>
         </header>
@@ -234,7 +236,7 @@ export function ReviewScreen({ input, onNewGame }: { input: GameInput; onNewGame
           <>
             <CoachBubble takeaway={review && ply === n && !explore && !demo ? gameTakeaway(review.moves, userColor) : null}
               game={game} opening={input.opening} ply={ply} move={move} analysing={analysing} userColor={userColor}
-              showBest={showBest} onToggleBest={() => setShowBest((x) => !x)} exploring={!!explore}
+              exploring={!!explore}
               demo={demo} onDemo={(ill) => setDemo(ill ? { ill, step: ill.focus, playing: false } : null)} onDemoStep={demoStep}
               />
             {explore && (
